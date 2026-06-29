@@ -1,0 +1,56 @@
+---
+# ==============================================================================
+# kubernetes/argocd/repository-config-example.yaml
+# Example Argo CD repository Secret for connecting to private Git repositories.
+# For public repos, you don't need this — Argo CD can clone them without auth.
+#
+# INSTRUCTIONS:
+# 1. Replace PLACEHOLDER values with your actual Git credentials
+# 2. For SSH: use sshPrivateKey field (base64-encoded private key)
+# 3. For HTTPS: use username and password fields
+# 4. Apply: kubectl apply -f repository-config-example.yaml
+#
+# This is a TEMPLATE ONLY — encode your real credentials before applying.
+# ==============================================================================
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: private-repo-creds
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  # Repository URL (HTTPS or SSH format)
+  url: 'https://github.com/YOUR_ORG/YOUR_PRIVATE_REPO.git'  # ⚠️  EDIT THIS
+  
+  # HTTPS authentication (username + password or personal access token)
+  username: 'YOUR_GIT_USERNAME'  # ⚠️  EDIT THIS
+  password: 'YOUR_PERSONAL_ACCESS_TOKEN'  # ⚠️  EDIT THIS (use PAT, not password)
+  
+  # SSH authentication (alternative to HTTPS — use ONE method, not both)
+  # sshPrivateKey: |
+  #   -----BEGIN OPENSSH PRIVATE KEY-----
+  #   YOUR_BASE64_ENCODED_SSH_PRIVATE_KEY_HERE
+  #   -----END OPENSSH PRIVATE KEY-----
+
+---
+# ==============================================================================
+# Alternative: SSH-based repository configuration
+# ==============================================================================
+# apiVersion: v1
+# kind: Secret
+# metadata:
+#   name: private-repo-ssh
+#   namespace: argocd
+#   labels:
+#     argocd.argoproj.io/secret-type: repository
+# type: Opaque
+# stringData:
+#   url: 'git@github.com:YOUR_ORG/YOUR_PRIVATE_REPO.git'  # SSH format
+#   sshPrivateKey: |
+#     -----BEGIN OPENSSH PRIVATE KEY-----
+#     YOUR_PRIVATE_KEY_CONTENT_HERE
+#     -----END OPENSSH PRIVATE KEY-----
+#   insecure: "false"  # Set to "true" to skip SSH host key verification (not recommended)

@@ -1,0 +1,6 @@
+---
+# ==============================================================================
+# roles/containerd/defaults/main.yml
+# No tunable defaults currently required by this role; kept for consistency
+# and future extension (e.g. registry mirrors, proxy settings).
+# ==============================================================================

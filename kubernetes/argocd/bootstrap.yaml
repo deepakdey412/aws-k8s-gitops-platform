@@ -1,0 +1,19 @@
+---
+# ==============================================================================
+# kubernetes/argocd/bootstrap.yaml
+# Bootstrap resources for Argo CD. This file creates the argocd namespace
+# and can be extended with any additional bootstrap-time configuration
+# (e.g., RBAC, initial secrets, etc.).
+#
+# NOTE: The Ansible argocd role automates this process. This file is
+# provided as a reference for manual bootstrapping if needed.
+# ==============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    name: argocd
+    app.kubernetes.io/name: argocd
+    app.kubernetes.io/part-of: argocd

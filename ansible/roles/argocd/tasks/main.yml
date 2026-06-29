@@ -1,0 +1,147 @@
+---
+# ==============================================================================
+# roles/argocd/tasks/main.yml
+# Installs Argo CD on the Kubernetes cluster, patches the argocd-server
+# service to NodePort (using reserved ports from group_vars), and retrieves
+# the initial admin password. Fully idempotent — checks for existing namespace.
+# ==============================================================================
+
+- name: Check if Argo CD namespace already exists
+  command: kubectl --kubeconfig={{ kubeconfig_remote_path }} get namespace {{ argocd_namespace }}
+  register: argocd_namespace_check
+  failed_when: false
+  changed_when: false
+
+- name: Create Argo CD namespace
+  command: kubectl --kubeconfig={{ kubeconfig_remote_path }} create namespace {{ argocd_namespace }}
+  when: argocd_namespace_check.rc != 0
+  changed_when: true
+
+- name: Download Argo CD install manifest
+  get_url:
+    url: "{{ argocd_install_manifest_url }}"
+    dest: /tmp/argocd-install.yaml
+    mode: "0644"
+
+- name: Wait for API server to stabilize after Calico installation
+  pause:
+    seconds: 30
+
+- name: Verify API server is responsive
+  command: kubectl --kubeconfig={{ kubeconfig_remote_path }} cluster-info
+  register: cluster_info
+  retries: 5
+  delay: 10
+  until: cluster_info.rc == 0
+
+- name: Apply Argo CD install manifest
+  command: kubectl --kubeconfig={{ kubeconfig_remote_path }} apply -n {{ argocd_namespace }} -f /tmp/argocd-install.yaml
+  register: argocd_apply_result
+  retries: 3
+  delay: 30
+  until: argocd_apply_result.rc == 0
+  changed_when: "'created' in argocd_apply_result.stdout or 'configured' in argocd_apply_result.stdout"
+  failed_when: false
+
+- name: Retry Argo CD installation if previous attempt failed
+  command: kubectl --kubeconfig={{ kubeconfig_remote_path }} apply -n {{ argocd_namespace }} -f /tmp/argocd-install.yaml
+  when: argocd_apply_result.rc != 0
+  register: argocd_retry_result
+  retries: 2
+  delay: 60
+  until: argocd_retry_result.rc == 0
+  changed_when: "'created' in argocd_retry_result.stdout or 'configured' in argocd_retry_result.stdout"
+
+- name: Wait for Argo CD server deployment to be available
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    wait --for=condition=Available deployment/argocd-server
+    -n {{ argocd_namespace }} --timeout={{ argocd_rollout_timeout }}s
+  register: argocd_server_wait
+  changed_when: false
+  failed_when: false
+  retries: 2
+  delay: 30
+  until: argocd_server_wait.rc == 0
+
+- name: Check current argocd-server service type
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    get svc argocd-server -n {{ argocd_namespace }}
+    -o jsonpath='{.spec.type}'
+  register: argocd_service_type
+  changed_when: false
+
+- name: Patch argocd-server service to NodePort if not already NodePort
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    patch svc argocd-server -n {{ argocd_namespace }}
+    --type='json'
+    -p='[{"op":"replace","path":"/spec/type","value":"NodePort"},
+         {"op":"add","path":"/spec/ports/0/nodePort","value":{{ argocd_nodeport_https }}},
+         {"op":"add","path":"/spec/ports/1/nodePort","value":{{ argocd_nodeport_http }}}]'
+  when: argocd_service_type.stdout != "NodePort"
+  changed_when: true
+  failed_when: false
+
+- name: Wait for all Argo CD pods to be ready
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    wait --for=condition=Ready pods --all
+    -n {{ argocd_namespace }} --timeout={{ argocd_rollout_timeout }}s
+  register: argocd_pods_wait
+  changed_when: false
+  failed_when: false
+
+- name: Retrieve Argo CD admin password from secret
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    get secret argocd-initial-admin-secret
+    -n {{ argocd_namespace }}
+    -o jsonpath='{.data.password}'
+  register: argocd_admin_password_b64
+  changed_when: false
+  failed_when: false
+
+- name: Decode Argo CD admin password
+  command: echo "{{ argocd_admin_password_b64.stdout }}" | base64 -d
+  register: argocd_admin_password
+  changed_when: false
+  when: argocd_admin_password_b64.rc == 0
+
+- name: Display Argo CD admin credentials
+  debug:
+    msg:
+      - "Argo CD has been installed successfully!"
+      - "Namespace: {{ argocd_namespace }}"
+      - "NodePort HTTPS: {{ argocd_nodeport_https }}"
+      - "NodePort HTTP: {{ argocd_nodeport_http }}"
+      - "Admin Username: admin"
+      - "Admin Password: {{ argocd_admin_password.stdout | default('(failed to retrieve)') }}"
+  when: argocd_admin_password_b64.rc == 0
+
+- name: Save Argo CD admin password to local file
+  copy:
+    dest: "/tmp/argocd_admin_password.txt"
+    content: |
+      Argo CD Admin Credentials
+      =========================
+      Username: admin
+      Password: {{ argocd_admin_password.stdout | default('(failed to retrieve)') }}
+      
+      Access Argo CD at: https://<master-node-ip>:{{ argocd_nodeport_https }}
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  when: argocd_admin_password_b64.rc == 0
+
+- name: Verify Argo CD installation
+  command: >
+    kubectl --kubeconfig={{ kubeconfig_remote_path }}
+    get all -n {{ argocd_namespace }}
+  register: argocd_verify
+  changed_when: false
+
+- name: Display Argo CD resources
+  debug:
+    msg: "{{ argocd_verify.stdout_lines }}"

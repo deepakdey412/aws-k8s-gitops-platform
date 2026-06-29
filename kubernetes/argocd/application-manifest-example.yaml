@@ -1,0 +1,53 @@
+---
+# ==============================================================================
+# kubernetes/argocd/application-manifest-example.yaml
+# Example Argo CD Application manifest. This demonstrates how to define
+# a GitOps-managed application that Argo CD will sync from a Git repository.
+#
+# INSTRUCTIONS:
+# 1. Replace PLACEHOLDER_REPO_URL with your actual Git repository URL
+# 2. Update targetRevision to match your branch/tag/commit
+# 3. Update path to point to your Kubernetes manifests directory
+# 4. Apply this manifest: kubectl apply -f application-manifest-example.yaml
+#
+# This is a TEMPLATE ONLY — it will NOT work until you provide a real repo.
+# ==============================================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: example-app
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: example-app
+    app.kubernetes.io/managed-by: argocd
+spec:
+  # The Git repository containing your Kubernetes manifests
+  source:
+    repoURL: 'https://github.com/YOUR_ORG/YOUR_REPO.git'  # ⚠️  EDIT THIS
+    targetRevision: HEAD  # Branch, tag, or commit SHA
+    path: kubernetes/manifests  # Path within the repo to your manifests
+
+  # Destination cluster and namespace
+  destination:
+    server: 'https://kubernetes.default.svc'  # In-cluster API server
+    namespace: default  # Target namespace for deployed resources
+
+  # Sync policy configuration
+  syncPolicy:
+    automated:
+      prune: true  # Delete resources not defined in Git
+      selfHeal: true  # Auto-sync if cluster state drifts from Git
+      allowEmpty: false  # Prevent syncing if the path is empty
+    syncOptions:
+      - CreateNamespace=true  # Auto-create target namespace if missing
+
+  # Project assignment (use 'default' or create a custom AppProject)
+  project: default
+
+  # Ignore specific differences (optional)
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas  # Ignore replica count differences (e.g., for HPA)

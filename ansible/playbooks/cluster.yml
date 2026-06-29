@@ -1,0 +1,21 @@
+---
+# ==============================================================================
+# playbooks/cluster.yml
+# Initializes the Kubernetes cluster control plane on the master node,
+# then joins the worker nodes. The master play MUST complete entirely
+# before the worker play runs (strict ordering via separate plays).
+# ==============================================================================
+
+- name: Initialize Kubernetes control plane on master
+  hosts: k8s_master
+  gather_facts: true
+  become: true
+  roles:
+    - master
+
+- name: Join worker nodes to the cluster
+  hosts: k8s_workers
+  gather_facts: true
+  become: true
+  roles:
+    - worker

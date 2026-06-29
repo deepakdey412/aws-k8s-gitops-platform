@@ -1,0 +1,23 @@
+---
+# ==============================================================================
+# roles/common/defaults/main.yml
+# Lowest-precedence defaults for the common role. Most values are supplied
+# via group_vars/all.yml; this file exists so the role is self-documenting
+# and safe to run standalone.
+# ==============================================================================
+
+common_packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - software-properties-common
+  - net-tools
+  - unzip
+  - git
+  - jq
+  - vim
+  - htop
+
+system_timezone: "Asia/Kolkata"

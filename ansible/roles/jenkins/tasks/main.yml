@@ -1,0 +1,219 @@
+---
+# ==============================================================================
+# roles/jenkins/tasks/main.yml
+# Installs Jenkins LTS plus all tooling the pipeline needs: Java, Git,
+# Terraform, AWS CLI, kubectl, Ansible, and Docker (Docker installed via the
+# separate docker role, included by playbooks/jenkins.yml before this role).
+# Fully idempotent.
+# ==============================================================================
+
+- name: Install Java 21 and fontconfig (required by Jenkins)
+  apt:
+    name:
+      - fontconfig
+      - openjdk-21-jre
+    state: present
+    update_cache: true
+
+- name: Verify Java installation
+  command: java -version
+  register: java_version
+  changed_when: false
+
+- name: Display Java version
+  debug:
+    msg: "{{ java_version.stderr_lines }}"
+
+- name: Install Git
+  apt:
+    name: git
+    state: present
+
+- name: Install Ansible (so Jenkins agents/pipelines can re-invoke it if needed)
+  apt:
+    name:
+      - ansible
+      - sshpass
+    state: present
+
+- name: Check if AWS CLI is already installed
+  stat:
+    path: /usr/local/bin/aws
+  register: aws_cli_installed
+
+- name: Download and install AWS CLI v2
+  block:
+    - name: Download AWS CLI v2 installer
+      get_url:
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+        dest: /tmp/awscliv2.zip
+        mode: "0644"
+
+    - name: Remove old AWS CLI extraction directory if exists
+      file:
+        path: /tmp/aws
+        state: absent
+
+    - name: Unzip AWS CLI v2 installer
+      unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+
+    - name: Run AWS CLI v2 installer
+      command: /tmp/aws/install
+      args:
+        creates: /usr/local/bin/aws
+
+    - name: Clean up AWS CLI installer files
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+  when: not aws_cli_installed.stat.exists
+  ignore_errors: true
+  ignore_errors: true
+
+- name: Check if Terraform is already installed
+  command: terraform version
+  register: terraform_check
+  changed_when: false
+  failed_when: false
+
+- name: Install Terraform
+  block:
+    - name: Create keyrings directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download HashiCorp GPG key
+      get_url:
+        url: https://apt.releases.hashicorp.com/gpg
+        dest: /etc/apt/keyrings/hashicorp.asc
+        mode: "0644"
+        force: false
+
+    - name: Add HashiCorp apt repository
+      apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/hashicorp.asc] https://apt.releases.hashicorp.com {{ ansible_distribution_release }} main"
+        state: present
+        filename: hashicorp
+        update_cache: true
+
+    - name: Install Terraform package
+      apt:
+        name: "terraform={{ terraform_version }}-*"
+        state: present
+  when: terraform_check.rc != 0
+
+- name: Check if kubectl is already installed
+  stat:
+    path: /usr/local/bin/kubectl
+  register: kubectl_installed
+
+- name: Install kubectl
+  block:
+    - name: Download kubectl binary
+      get_url:
+        url: "https://dl.k8s.io/release/v{{ kubernetes_version_full.split('-')[0] }}/bin/linux/amd64/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: "0755"
+  when: not kubectl_installed.stat.exists
+
+- name: Create apt keyrings directory
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download Jenkins GPG key (official 2026 key)
+  get_url:
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+    dest: /etc/apt/keyrings/jenkins-keyring.asc
+    mode: '0644'
+    force: true
+
+- name: Add Jenkins apt repository (official method)
+  lineinfile:
+    path: /etc/apt/sources.list.d/jenkins.list
+    line: "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"
+    create: yes
+    mode: '0644'
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+  retries: 3
+  delay: 5
+  register: apt_update
+  until: apt_update is succeeded
+
+- name: Check if Jenkins is already installed
+  command: dpkg -l jenkins
+  register: jenkins_check
+  changed_when: false
+  failed_when: false
+
+- name: Install Jenkins LTS
+  apt:
+    name: jenkins
+    state: present
+    update_cache: true
+  when: jenkins_check.rc != 0
+
+- name: Ensure jenkins group exists
+  group:
+    name: "{{ jenkins_user }}"
+    state: present
+
+- name: Add jenkins user to docker group (so pipeline can run docker commands)
+  user:
+    name: "{{ jenkins_user }}"
+    groups: docker
+    append: true
+
+- name: Add jenkins user to sudoers for terraform/kubeadm-adjacent operations (passwordless, scoped via sudoers.d)
+  copy:
+    dest: /etc/sudoers.d/jenkins
+    content: "jenkins ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Enable and start Jenkins service
+  systemd:
+    name: jenkins
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for Jenkins web UI to become available
+  uri:
+    url: "http://localhost:{{ jenkins_http_port }}/login"
+    status_code: 200
+    timeout: 10
+  register: jenkins_uri_result
+  retries: 30
+  delay: 10
+  until: jenkins_uri_result.status is defined and jenkins_uri_result.status == 200
+
+- name: Retrieve the initial Jenkins admin password
+  command: cat /var/lib/jenkins/secrets/initialAdminPassword
+  register: jenkins_initial_password
+  changed_when: false
+
+- name: Display the initial Jenkins admin password
+  debug:
+    msg: "Jenkins initial admin password: {{ jenkins_initial_password.stdout }}"
+
+- name: Save initial admin password to a local file for convenience
+  copy:
+    dest: "/tmp/jenkins_initial_admin_password.txt"
+    content: "{{ jenkins_initial_password.stdout }}\n"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+

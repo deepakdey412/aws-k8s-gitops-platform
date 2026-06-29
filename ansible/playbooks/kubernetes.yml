@@ -1,0 +1,15 @@
+---
+# ==============================================================================
+# playbooks/kubernetes.yml
+# Prepares all Kubernetes nodes (master + workers) by installing
+# containerd and the Kubernetes packages (kubeadm, kubelet, kubectl).
+# Does NOT initialize the cluster yet — that happens in cluster.yml.
+# ==============================================================================
+
+- name: Prepare Kubernetes nodes
+  hosts: k8s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - containerd
+    - kubernetes

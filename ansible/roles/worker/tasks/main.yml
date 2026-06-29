@@ -1,0 +1,38 @@
+---
+# ==============================================================================
+# roles/worker/tasks/main.yml
+# Joins this node to the Kubernetes cluster using the join command generated
+# by the master role. Idempotent — skips if the node has already joined
+# (detected via the presence of /etc/kubernetes/kubelet.conf).
+# ==============================================================================
+
+- name: Check whether this node has already joined the cluster
+  stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: kubelet_conf_stat
+
+- name: Copy the kubeadm join command to the worker node
+  copy:
+    src: "{{ kubeadm_join_command_local_path }}"
+    dest: /tmp/kubeadm_join_command.sh
+    mode: "0700"
+  when: not kubelet_conf_stat.stat.exists
+
+- name: Execute kubeadm join
+  command: bash /tmp/kubeadm_join_command.sh
+  register: kubeadm_join_result
+  when: not kubelet_conf_stat.stat.exists
+  changed_when: kubeadm_join_result.rc == 0
+
+- name: Display kubeadm join output
+  debug:
+    msg: "{{ kubeadm_join_result.stdout_lines }}"
+  when:
+    - kubeadm_join_result is defined
+    - kubeadm_join_result.stdout_lines is defined
+
+- name: Confirm kubelet is active after join
+  systemd:
+    name: kubelet
+    state: started
+    enabled: true

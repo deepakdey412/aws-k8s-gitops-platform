@@ -1,0 +1,6 @@
+# ==============================================================================
+# host_vars/jenkins-server.yml
+# Host-specific overrides for the jenkins-server node.
+# This file intentionally starts empty — add overrides here if the host name
+# in your inventory differs from group defaults in group_vars/jenkins.yml.
+# ==============================================================================

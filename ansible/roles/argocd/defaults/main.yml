@@ -1,0 +1,18 @@
+---
+# ==============================================================================
+# roles/argocd/defaults/main.yml
+# Default variables for the Argo CD role. These are inherited from
+# group_vars/all.yml but can be overridden per-host if needed.
+# ==============================================================================
+
+argocd_namespace: "argocd"
+argocd_version: "v2.11.3"
+argocd_install_manifest_url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml"
+argocd_nodeport_https: 30443
+argocd_nodeport_http: 30080
+
+# Kubeconfig path on the master node (used by kubectl)
+kubeconfig_remote_path: "/home/ubuntu/.kube/config"
+
+# Timeout for Argo CD rollout completion (seconds)
+argocd_rollout_timeout: 600

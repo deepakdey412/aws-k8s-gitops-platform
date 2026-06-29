@@ -1,0 +1,16 @@
+# ==============================================================================
+# group_vars/jenkins.yml
+# Variables applied only to hosts in the [jenkins] inventory group.
+# ==============================================================================
+
+jenkins_http_port: 8080
+jenkins_home: "/var/lib/jenkins"
+jenkins_user: "jenkins"
+
+# Tool versions installed on the Jenkins server
+terraform_version: "1.7.5"
+java_package: "openjdk-17-jdk"
+
+# Jenkins LTS apt repository
+jenkins_repo_key_url: "https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key"
+jenkins_repo_url: "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"

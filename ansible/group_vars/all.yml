@@ -1,0 +1,43 @@
+# ==============================================================================
+# group_vars/all.yml
+# Variables applied to every host in the inventory.
+# ==============================================================================
+
+# Kubernetes version (must stay in sync across master + workers)
+kubernetes_version: "1.30"
+kubernetes_version_full: "1.30.1-1.1"
+
+# Container runtime
+containerd_version: "1.7.18"
+
+# Pod network CIDR used by kubeadm init and the Calico manifest
+pod_network_cidr: "192.168.0.0/16"
+
+# Calico manifest version
+calico_version: "v3.27.3"
+calico_manifest_url: "https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/calico.yaml"
+
+# Argo CD
+argocd_namespace: "argocd"
+argocd_version: "v2.11.3"
+argocd_install_manifest_url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml"
+argocd_nodeport_https: 30443
+argocd_nodeport_http: 30080
+
+# Common package list installed on every node
+common_packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - software-properties-common
+  - net-tools
+  - unzip
+  - git
+  - jq
+  - vim
+  - htop
+
+# Timezone applied to all nodes
+system_timezone: "Asia/Kolkata"

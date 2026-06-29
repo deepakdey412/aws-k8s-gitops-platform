@@ -1,0 +1,15 @@
+---
+# ==============================================================================
+# playbooks/jenkins.yml
+# Installs Docker and Jenkins on the jenkins group (jenkins-server).
+# The docker role must run before the jenkins role because Jenkins
+# needs docker group membership for pipeline operations.
+# ==============================================================================
+
+- name: Configure Jenkins server
+  hosts: jenkins
+  gather_facts: true
+  become: true
+  roles:
+    - docker
+    - jenkins

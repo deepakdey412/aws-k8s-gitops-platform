@@ -1,0 +1,55 @@
+---
+# ==============================================================================
+# ArgoCD Application for Java Calculator App
+# This Application resource tells ArgoCD to monitor the GitHub repo
+# and automatically sync changes to the Kubernetes cluster.
+# ==============================================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: java-calculator-app
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: java-calculator-app
+    app.kubernetes.io/managed-by: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  # Git repository containing Kubernetes manifests
+  source:
+    repoURL: 'https://github.com/deepakdey412/java-calculater-app-for-gitops.git'
+    targetRevision: main
+    path: k8s-manifests
+
+  # Destination cluster and namespace
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: default
+
+  # Sync policy - automated sync with self-healing
+  syncPolicy:
+    automated:
+      prune: true         # Remove resources deleted from Git
+      selfHeal: true      # Auto-sync if cluster state drifts
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+
+  # Project assignment
+  project: default
+
+  # Ignore differences for dynamic fields
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas  # Ignore if using HPA

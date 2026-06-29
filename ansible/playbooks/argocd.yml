@@ -1,0 +1,13 @@
+---
+# ==============================================================================
+# playbooks/argocd.yml
+# Installs and configures Argo CD on the Kubernetes cluster.
+# Must be run after cluster.yml has completed successfully.
+# ==============================================================================
+
+- name: Install Argo CD on Kubernetes cluster
+  hosts: k8s_master
+  gather_facts: true
+  become: true
+  roles:
+    - argocd

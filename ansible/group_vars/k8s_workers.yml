@@ -1,0 +1,6 @@
+# ==============================================================================
+# group_vars/k8s_workers.yml
+# Variables applied only to hosts in the [k8s_workers] inventory group.
+# ==============================================================================
+
+kubeadm_join_command_local_path: "/tmp/kubeadm_join_command.sh"

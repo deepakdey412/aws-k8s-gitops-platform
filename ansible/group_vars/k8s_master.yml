@@ -1,0 +1,8 @@
+# ==============================================================================
+# group_vars/k8s_master.yml
+# Variables applied only to hosts in the [k8s_master] inventory group.
+# ==============================================================================
+
+kubeadm_init_extra_args: "--ignore-preflight-errors=NumCPU,Mem"
+kubeconfig_remote_path: "/home/ubuntu/.kube/config"
+kubeadm_join_command_path: "/tmp/kubeadm_join_command.sh"

@@ -1,0 +1,29 @@
+---
+# ==============================================================================
+# playbooks/site.yml
+# Top-level playbook that orchestrates the entire platform deployment.
+# Execute this playbook to set up everything from scratch:
+#   ansible-playbook playbooks/site.yml
+#
+# Order of operations:
+#   1. bootstrap.yml   — common packages/config on all hosts
+#   2. kubernetes.yml  — containerd + kubeadm on k8s nodes
+#   3. cluster.yml     — kubeadm init on master, join workers
+#   4. argocd.yml      — install and configure Argo CD
+#
+# NOTE: Jenkins installation is available via jenkins.yml playbook but not
+# included in site.yml. Jenkins will be deployed separately as an application
+# on the Kubernetes cluster or via a dedicated CI/CD repository.
+# ==============================================================================
+
+- name: Bootstrap all nodes with common configuration
+  import_playbook: bootstrap.yml
+
+- name: Prepare Kubernetes nodes
+  import_playbook: kubernetes.yml
+
+- name: Initialize Kubernetes cluster
+  import_playbook: cluster.yml
+
+- name: Install Argo CD on the Kubernetes cluster
+  import_playbook: argocd.yml

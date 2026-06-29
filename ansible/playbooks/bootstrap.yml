@@ -1,0 +1,13 @@
+---
+# ==============================================================================
+# playbooks/bootstrap.yml
+# Runs the common role against all hosts. This should be executed first
+# to install base packages, configure system settings, and prepare nodes.
+# ==============================================================================
+
+- name: Bootstrap all nodes with common configuration
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - common
