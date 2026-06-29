@@ -202,12 +202,33 @@ resource "aws_security_group_rule" "master_nodeport_from_jenkins" {
   description              = "NodePort services from Jenkins"
 }
 
-# Allow public access to specific NodePort for Java Calculator App
-resource "aws_security_group_rule" "master_nodeport_app_public" {
+# Allow public access to ArgoCD NodePorts
+resource "aws_security_group_rule" "master_nodeport_argocd_http_public" {
+  type              = "ingress"
+  security_group_id = aws_security_group.master.id
+  from_port         = 30443
+  to_port           = 30443
+  protocol          = "tcp"
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "Public access to ArgoCD UI HTTP"
+}
+
+resource "aws_security_group_rule" "master_nodeport_argocd_https_public" {
   type              = "ingress"
   security_group_id = aws_security_group.master.id
   from_port         = 30080
   to_port           = 30080
+  protocol          = "tcp"
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "Public access to ArgoCD UI HTTPS"
+}
+
+# Allow public access to specific NodePort for Java Calculator App
+resource "aws_security_group_rule" "master_nodeport_app_public" {
+  type              = "ingress"
+  security_group_id = aws_security_group.master.id
+  from_port         = 30081
+  to_port           = 30081
   protocol          = "tcp"
   cidr_blocks       = ["0.0.0.0/0"]
   description       = "Public access to Java Calculator App NodePort"
@@ -278,12 +299,33 @@ resource "aws_security_group_rule" "worker_nodeport_from_jenkins" {
   description              = "NodePort service range reachable from Jenkins (Argo CD UI etc.)"
 }
 
-# Allow public access to specific NodePort for Java Calculator App
-resource "aws_security_group_rule" "worker_nodeport_app_public" {
+# Allow public access to ArgoCD NodePorts
+resource "aws_security_group_rule" "worker_nodeport_argocd_http_public" {
+  type              = "ingress"
+  security_group_id = aws_security_group.worker.id
+  from_port         = 30443
+  to_port           = 30443
+  protocol          = "tcp"
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "Public access to ArgoCD UI HTTP"
+}
+
+resource "aws_security_group_rule" "worker_nodeport_argocd_https_public" {
   type              = "ingress"
   security_group_id = aws_security_group.worker.id
   from_port         = 30080
   to_port           = 30080
+  protocol          = "tcp"
+  cidr_blocks       = ["0.0.0.0/0"]
+  description       = "Public access to ArgoCD UI HTTPS"
+}
+
+# Allow public access to specific NodePort for Java Calculator App
+resource "aws_security_group_rule" "worker_nodeport_app_public" {
+  type              = "ingress"
+  security_group_id = aws_security_group.worker.id
+  from_port         = 30081
+  to_port           = 30081
   protocol          = "tcp"
   cidr_blocks       = ["0.0.0.0/0"]
   description       = "Public access to Java Calculator App NodePort"
